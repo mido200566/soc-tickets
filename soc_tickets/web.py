@@ -219,7 +219,7 @@ def create_app(db_path, allowed_hosts=(), secure_cookie=False, demo=False) -> Fa
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
             raise HTTPException(415, "Content-Type must be application/json")
         try:
-            content = ingest.load_json(body.decode("utf-8"))
+            content = ingest.load_json(body)
             items = content if isinstance(content, list) else [content]
             return ingest.add_many(conn, items, f"api:{client}")
         except ingest.AlertError as error:

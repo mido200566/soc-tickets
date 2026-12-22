@@ -43,11 +43,14 @@ def load_json(text):
 
 def canonical(raw) -> str:
     """The whole record as text: every field, including ones we do not use."""
+    if isinstance(raw, dict) and None in raw:  # CSV values that have no column
+        raise AlertError("row has more values than there are column names")
     try:
         return json.dumps(raw, sort_keys=True, allow_nan=False)
     except (TypeError, ValueError, RecursionError):
-        raise AlertError("record has a value that cannot be stored (a number that is "
-                         "too large, or more CSV values than column names)")
+        raise AlertError("record cannot be stored: a number has more than "
+                         f"{MAX_NUMBER_DIGITS} digits or is not finite, "
+                         "or the data is nested too deeply")
 
 
 def normalise(raw) -> dict:
@@ -215,6 +218,15 @@ def add_many(conn, items, actor) -> dict:
     return result
 
 
+def read_csv(text) -> list:
+    """Read CSV rows. Empty extra values (a trailing comma) are ignored."""
+    rows = list(csv.DictReader(io.StringIO(text, newline="")))
+    for row in rows:
+        if not any(value.strip() for value in row.get(None, [])):
+            row.pop(None, None)
+    return rows
+
+
 def parse_file(filename: str, data: bytes) -> list:
     """Read a .json, .jsonl or .csv file into a list of objects."""
     try:
@@ -224,7 +236,7 @@ def parse_file(filename: str, data: bytes) -> list:
     name = filename.lower()
     try:
         if name.endswith(".csv"):
-            return list(csv.DictReader(io.StringIO(text, newline="")))
+            return read_csv(text)
         if name.endswith(".jsonl"):
             return [load_json(line) for line in text.splitlines() if line.strip()]
         if name.endswith(".json"):

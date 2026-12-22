@@ -131,6 +131,12 @@ write the database file can still remove the triggers, so it is not tamper proof
 The API uses bearer tokens and ignores cookies, so it needs no CSRF token. A token can only
 add alerts; it cannot read or close them.
 
+### Upgrading
+
+If you upgrade a database created by the first committed version, events already stored are
+not recognised when they are sent again, so re-importing or re-sending old data counts it a
+second time. Back up first, and do not re-send what is already in the queue.
+
 ### Backup and restore
 
 ```
@@ -148,7 +154,7 @@ in a cloud-synced folder (OneDrive, Dropbox): sync tools can lock or corrupt it.
 
 What was checked, on Windows 11 with Python 3.13:
 
-- `python -m pytest`: 73 tests pass (ingest, duplicates, severity, workflow, audit,
+- `python -m pytest`: 82 tests pass (ingest, duplicates, severity, workflow, audit,
   backup, login, CSRF, Host header, escaping, size limit, command line, and regression tests for
   problems found in review).
 - `python demo.py --check` passes: the 19 synthetic sample events become 9 alerts

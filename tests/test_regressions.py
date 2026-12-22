@@ -116,3 +116,30 @@ def test_file_that_is_not_a_database_gives_a_message(tmp_path, monkeypatch, comm
     with pytest.raises(SystemExit, match="not a database"):
         manage.main(["--db", "notes.txt", *command])
     assert not (tmp_path / "out.db").exists()
+
+
+@pytest.mark.parametrize("encoding", ["utf-8", "utf-8-sig", "utf-16", "utf-16-le", "utf-32"])
+def test_api_accepts_common_unicode_encodings(client, api_headers, encoding):
+    body = json.dumps(make_alert()).encode(encoding)
+    response = client.post("/api/alerts", content=body,
+                           headers=api_headers | {"Content-Type": "application/json"})
+    assert (response.status_code, response.json()["created"]) == (200, 1)
+
+
+@pytest.mark.parametrize("extra", [",", ",,", ", "])
+def test_csv_row_with_empty_extra_values_is_accepted(conn, extra):
+    data = ("source,rule_id,title,timestamp\n"
+            f"s,r,one,2026-01-01T00:00:00Z{extra}\n").encode()
+    result = ingest.add_many(conn, ingest.parse_file("a.csv", data), "t")
+    assert (result["created"], result["errors"]) == (1, [])
+    plain = b"source,rule_id,title,timestamp\ns,r,one,2026-01-01T00:00:00Z\n"
+    assert ingest.add_many(conn, ingest.parse_file("a.csv", plain), "t")["duplicate"] == 1
+
+
+def test_error_messages_name_the_actual_problem(conn):
+    data = b"source,rule_id,title,timestamp\ns,r,t,2026-01-01T00:00:00Z,surplus\n"
+    result = ingest.add_many(conn, ingest.parse_file("a.csv", data), "t")
+    assert "more values than there are column names" in result["errors"][0]
+    huge = ingest.load_json('{"extra": ' + HUGE + "}")
+    message = ingest.add_many(conn, [huge], "t")["errors"][0]
+    assert "more than 100 digits" in message and "column" not in message

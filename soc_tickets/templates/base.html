@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Queue{% endblock %} - soc-tickets</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header>
+  <strong>soc-tickets</strong>
+  {% if user %}
+  <nav>
+    <a href="/">Queue</a>
+    <a href="/metrics">Metrics</a>
+    <a href="/audit">Audit</a>
+    <a href="/import">Import</a>
+  </nav>
+  <form method="post" action="/logout" class="who">
+    <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+    <span>{{ user.username }}</span> <button class="quiet">Log out</button>
+  </form>
+  {% endif %}
+</header>
+{% if demo %}<p class="banner">Demo mode: all alerts and all recorded times are synthetic.</p>{% endif %}
+<main>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+</body>
+</html>

@@ -1,0 +1,4 @@
+source,rule_id,title,timestamp,category,source_severity,host,user,src_ip,description,synthetic
+synthetic-siem,AUTH-001,Multiple failed logons,2026-01-15T08:00:00Z,credential-access,medium,lab-dc01,j.sample,203.0.113.24,Synthetic alert.,true
+synthetic-siem,AUTH-001,Multiple failed logons,2026-01-15T08:05:00Z,credential-access,medium,lab-dc01,j.sample,203.0.113.24,Synthetic alert.,true
+synthetic-proxy,PXY-009,Large upload to unrecognised site,2026-01-15T09:30:00Z,exfiltration,medium,lab-ws03,a.sample,192.0.2.15,Synthetic alert.,true

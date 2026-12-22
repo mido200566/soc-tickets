@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Audit{% endblock %}
+{% block content %}
+<h1>Audit trail</h1>
+<p class="muted">Newest 500 entries. The database rejects changes to this table.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Time (UTC)</th><th>Actor</th><th>Alert</th><th>Action</th><th>Detail</th></tr></thead>
+  <tbody>
+  {% for row in rows %}
+    <tr><td class="time">{{ row.created_at }}</td><td>{{ row.actor }}</td>
+      <td>{% if row.alert_id %}<a href="/alerts/{{ row.alert_id }}">#{{ row.alert_id }}</a>{% else %}-{% endif %}</td>
+      <td>{{ row.action }}</td><td>{{ row.detail }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

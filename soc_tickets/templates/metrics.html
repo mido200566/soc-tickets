@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Metrics{% endblock %}
+{% block content %}
+<h1>Metrics</h1>
+<p class="muted">Times are measured from when the queue received the alert. "n" is the number of alerts that reached that step.</p>
+<div class="scroll">
+<table>
+  <thead><tr><th>Severity</th><th>Alerts</th><th>Open</th><th>Ack n</th><th>Median to ack</th><th>Mean to ack</th><th>Close n</th><th>Median to close</th><th>Mean to close</th></tr></thead>
+  <tbody>
+  {% for r in data.rows %}
+    <tr><td>{{ r.name }}</td><td>{{ r.total }}</td><td>{{ r.open }}</td>
+      <td>{{ r.ack.count }}</td><td>{{ r.ack.median|duration }}</td><td>{{ r.ack.mean|duration }}</td>
+      <td>{{ r.close.count }}</td><td>{{ r.close.median|duration }}</td><td>{{ r.close.mean|duration }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+<h2>Close decisions</h2>
+<table class="small">
+  {% for key, text in decisions.items() %}<tr><td>{{ text }}</td><td>{{ data.decisions[key] }}</td></tr>{% endfor %}
+</table>
+{% endblock %}

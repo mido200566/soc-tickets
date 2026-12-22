@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block title %}Alert {{ alert.id }}{% endblock %}
+{% block content %}
+<h1>#{{ alert.id }} {{ alert.title }}</h1>
+<p>
+  <span class="badge {{ alert.severity }}">{{ alert.severity }}</span>
+  <span class="tag">{{ alert.status }}</span>
+  {% if alert.synthetic %}<span class="tag">synthetic</span>{% endif %}
+</p>
+<div class="columns">
+<div>
+  <section class="card">
+    <h2>Details</h2>
+    <dl>
+      <dt>Why this severity</dt><dd>{{ alert.severity_reasons }}</dd>
+      <dt>Description</dt><dd class="pre">{{ alert.description or "-" }}</dd>
+      <dt>Source / rule</dt><dd>{{ alert.source }} / {{ alert.rule_id }}</dd>
+      <dt>Category</dt><dd>{{ alert.category or "-" }}</dd>
+      <dt>Host</dt><dd>{{ alert.host or "-" }}</dd>
+      <dt>User</dt><dd>{{ alert.username or "-" }}</dd>
+      <dt>Source IP</dt><dd>{{ alert.src_ip or "-" }}</dd>
+      <dt>Events merged</dt><dd>{{ alert.event_count }}</dd>
+      <dt>First / last seen</dt><dd>{{ alert.first_seen }} / {{ alert.last_seen }}</dd>
+      <dt>Received</dt><dd>{{ alert.created_at }}</dd>
+      <dt>Acknowledged</dt><dd>{{ alert.acknowledged_at or "-" }}</dd>
+      <dt>Assignee</dt><dd>{{ alert.assignee or "-" }}</dd>
+      {% if alert.status == "closed" %}
+      <dt>Closed</dt><dd>{{ alert.closed_at }}</dd>
+      <dt>Decision</dt><dd>{{ alert.decision|label }}</dd>
+      <dt>Reason</dt><dd class="pre">{{ alert.close_reason }}</dd>
+      {% endif %}
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Raw events (newest 20)</h2>
+    {% for e in events %}
+    <details><summary>{{ e.event_time }}</summary><pre>{{ e.raw_json }}</pre></details>
+    {% endfor %}
+  </section>
+</div>
+<div>
+  <section class="card">
+    <h2>Actions</h2>
+    {% if alert.status != "closed" %}
+      {% if not alert.acknowledged_at %}
+      <form method="post" action="/alerts/{{ alert.id }}/acknowledge">
+        <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+        <button>Acknowledge</button>
+      </form>
+      {% endif %}
+      <form method="post" action="/alerts/{{ alert.id }}/assign">
+        <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+        <label>Assign to
+          <select name="assignee">
+            {% for u in users %}<option {% if u.username == (alert.assignee or user.username) %}selected{% endif %}>{{ u.username }}</option>{% endfor %}
+          </select>
+        </label>
+        <button>Assign</button>
+      </form>
+      <form method="post" action="/alerts/{{ alert.id }}/close">
+        <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+        <label>Decision
+          <select name="decision" required>
+            <option value="">choose...</option>
+            {% for key, text in decisions.items() %}<option value="{{ key }}">{{ text }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Reason (what you checked and found) <textarea name="reason" rows="3" maxlength="2000" required></textarea></label>
+        <button>Close alert</button>
+      </form>
+    {% else %}
+      <form method="post" action="/alerts/{{ alert.id }}/reopen">
+        <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+        <label>Why reopen <textarea name="reason" rows="2" maxlength="2000" required></textarea></label>
+        <button>Reopen</button>
+      </form>
+    {% endif %}
+  </section>
+  <section class="card">
+    <h2>Comments</h2>
+    {% for c in comments %}
+    <p class="muted">{{ c.author }} at {{ c.created_at }}</p>
+    <p class="pre">{{ c.body }}</p>
+    {% else %}<p class="muted">No comments yet.</p>{% endfor %}
+    <form method="post" action="/alerts/{{ alert.id }}/comment">
+      <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+      <label>Add a comment <textarea name="body" rows="3" maxlength="2000" required></textarea></label>
+      <button>Add comment</button>
+    </form>
+  </section>
+  <section class="card">
+    <h2>Audit trail</h2>
+    <ul class="trail">
+      {% for row in audit %}<li><span class="muted">{{ row.created_at }} {{ row.actor }}</span><br>{{ row.action }} {{ row.detail }}</li>{% endfor %}
+    </ul>
+  </section>
+</div>
+</div>
+{% endblock %}

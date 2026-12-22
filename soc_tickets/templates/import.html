@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Import{% endblock %}
+{% block content %}
+<section class="card">
+  <h1>Import alerts from a file</h1>
+  <p>JSON (one object or a list), JSON Lines, or CSV with a header row. Up to 2 MB.
+     Required fields: source, rule_id, title, timestamp (with timezone).</p>
+  <form method="post" action="/import" enctype="multipart/form-data">
+    <input type="hidden" name="csrf" value="{{ user.csrf_token }}">
+    <label>File <input type="file" name="file" accept=".json,.jsonl,.csv" required></label>
+    <button>Import</button>
+  </form>
+  {% if result %}
+  <p role="status">Created {{ result.created }}, merged {{ result.merged }}, already imported {{ result.duplicate }}, rejected {{ result.errors|length }}.</p>
+  <ul>{% for line in result.errors[:50] %}<li>{{ line }}</li>{% endfor %}</ul>
+  {% endif %}
+</section>
+{% endblock %}

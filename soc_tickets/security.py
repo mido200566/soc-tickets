@@ -30,6 +30,14 @@ def host_name(netloc: str) -> str:
         return ""
 
 
+def origin_netloc(origin: str) -> str | None:
+    """'http://localhost:8765' -> 'localhost:8765'; None if it cannot be read."""
+    try:
+        return urlsplit(origin).netloc.lower()
+    except ValueError:
+        return None
+
+
 class Guard:
     def __init__(self, app, allowed_hosts):
         self.app = app
@@ -53,7 +61,7 @@ class Guard:
             return await refuse(400, "Host header not allowed")
         if scope["method"] not in ("GET", "HEAD"):
             origin = headers.get("origin")
-            if origin is not None and urlsplit(origin).netloc.lower() != host.lower():
+            if origin is not None and origin_netloc(origin) != host.lower():
                 return await refuse(403, "Cross-site request refused")
 
         # Read the body here so the limit also covers requests without Content-Length.

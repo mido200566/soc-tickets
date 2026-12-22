@@ -7,6 +7,7 @@
 import argparse
 import getpass
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -89,6 +90,8 @@ def main(argv=None) -> None:
             run_admin(conn, args)
         finally:
             conn.close()
+    except sqlite3.Error as error:
+        sys.exit(f"Error with database {args.db}: {error}")
     except (ValueError, OSError) as error:
         sys.exit(f"Error: {error}")
 

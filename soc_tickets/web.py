@@ -4,7 +4,6 @@ The pages use a login session cookie plus a CSRF token in every form.
 The JSON API uses a bearer token and ignores cookies.
 """
 import hmac
-import json
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -220,12 +219,12 @@ def create_app(db_path, allowed_hosts=(), secure_cookie=False, demo=False) -> Fa
         if request.headers.get("content-type", "").split(";")[0] != "application/json":
             raise HTTPException(415, "Content-Type must be application/json")
         try:
-            content = json.loads(body)
+            content = ingest.load_json(body.decode("utf-8"))
             items = content if isinstance(content, list) else [content]
             return ingest.add_many(conn, items, f"api:{client}")
-        except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
-            raise HTTPException(400, "Body is not valid JSON")
         except ingest.AlertError as error:
             raise HTTPException(400, str(error))
+        except (ValueError, RecursionError):  # includes bad JSON and bad UTF-8
+            raise HTTPException(400, "Body is not valid JSON")
 
     return app

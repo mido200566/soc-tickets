@@ -143,8 +143,12 @@ def backup(source_path, target_path) -> None:
     target_path.parent.mkdir(parents=True, exist_ok=True)
     source = connect(source_path)
     target = sqlite3.connect(target_path)
+    copied = False
     try:
         source.backup(target)
+        copied = True
     finally:
         target.close()
         source.close()
+        if not copied:
+            target_path.unlink(missing_ok=True)

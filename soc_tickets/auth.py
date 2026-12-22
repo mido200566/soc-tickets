@@ -2,6 +2,7 @@
 import hashlib
 import hmac
 import secrets
+import threading
 import time
 from datetime import timedelta
 
@@ -12,7 +13,26 @@ MIN_PASSWORD_LENGTH = 12
 SESSION_HOURS = 8
 MAX_FAILURES = 5
 LOCK_SECONDS = 300
-_failures: dict[str, list[float]] = {}  # in memory: cleared on restart
+# Recent login attempts per username. In memory: cleared on restart.
+_attempts: dict[str, list[float]] = {}
+_attempts_lock = threading.Lock()
+
+
+def reserve_attempt(key: str) -> bool:
+    """Count this attempt before checking the password, or refuse it.
+
+    Counting first, under a lock, means parallel requests cannot all slip in
+    while the slow password hash of the earlier ones is still running.
+    """
+    with _attempts_lock:
+        oldest = time.monotonic() - LOCK_SECONDS
+        for name in [n for n, times in _attempts.items() if times[-1] < oldest]:
+            del _attempts[name]
+        recent = [t for t in _attempts.get(key, []) if t >= oldest]
+        if len(recent) >= MAX_FAILURES:
+            return False
+        _attempts[key] = recent + [time.monotonic()]
+        return True
 
 
 def hash_password(password: str, salt: bytes | None = None) -> str:
@@ -67,19 +87,16 @@ def disable_user(conn, username: str) -> None:
 
 def login(conn, username: str, password: str) -> str | None:
     """Return a new session token, or None if the login is refused."""
-    key = username.strip().lower()
-    recent = [t for t in _failures.get(key, []) if time.monotonic() - t < LOCK_SECONDS]
-    if len(recent) >= MAX_FAILURES:
+    username = username.strip()
+    if len(username) > 50 or not reserve_attempt(username.lower()):
         return None
     user = conn.execute("SELECT * FROM users WHERE username = ? AND active = 1",
-                        (username.strip(),)).fetchone()
+                        (username,)).fetchone()
     stored = user["password_hash"] if user else _DUMMY_HASH
     if not check_password(password, stored) or user is None:
-        if len(_failures) > 1000:  # do not let made-up names fill the memory
-            _failures.clear()
-        _failures[key] = recent + [time.monotonic()]
         return None
-    _failures.pop(key, None)
+    with _attempts_lock:
+        _attempts.pop(username.lower(), None)
     token = secrets.token_urlsafe(32)
     now = utcnow()
     with transaction(conn):

@@ -3,13 +3,15 @@ import csv
 import hashlib
 import io
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 from . import rules
 from .db import from_text, to_text, transaction, utcnow
 
 MERGE_WINDOW = timedelta(hours=24)
 MAX_BATCH = 5000
+MAX_NUMBER_DIGITS = 100
+EARLIEST = datetime(1970, 1, 1, tzinfo=timezone.utc)
 REQUIRED = ("source", "rule_id", "title", "timestamp")
 # field name -> longest accepted length
 TEXT_FIELDS = {
@@ -27,6 +29,27 @@ def truthy(value) -> bool:
     return str(value).strip().lower() in {"true", "1", "yes"}
 
 
+class _HugeNumber:
+    """Stands for a number too long to store, so only its own item is rejected."""
+
+
+def _parse_int(text):
+    return int(text) if len(text) <= MAX_NUMBER_DIGITS else _HugeNumber()
+
+
+def load_json(text):
+    return json.loads(text, parse_int=_parse_int)
+
+
+def canonical(raw) -> str:
+    """The whole record as text: every field, including ones we do not use."""
+    try:
+        return json.dumps(raw, sort_keys=True, allow_nan=False)
+    except (TypeError, ValueError, RecursionError):
+        raise AlertError("record has a value that cannot be stored (a number that is "
+                         "too large, or more CSV values than column names)")
+
+
 def normalise(raw) -> dict:
     """Turn one incoming object into a clean dict, or raise AlertError."""
     if not isinstance(raw, dict):
@@ -39,6 +62,10 @@ def normalise(raw) -> dict:
         if isinstance(value, bool) or not isinstance(value, (str, int)):
             raise AlertError(f"field '{name}' must be text")
         value = str(value).replace("\x00", "").strip()
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            raise AlertError(f"field '{name}' is not valid Unicode text")
         if len(value) > limit:
             raise AlertError(f"field '{name}' is longer than {limit} characters")
         alert[name] = value
@@ -52,6 +79,8 @@ def normalise(raw) -> dict:
             raise AlertError("timestamp needs a timezone, for example ...Z or +02:00")
         if moment > utcnow() + timedelta(days=1):
             raise AlertError("timestamp is more than one day in the future")
+        if moment < EARLIEST:
+            raise AlertError("timestamp is before 1970")
         alert["timestamp"] = to_text(moment)
     except AlertError:
         raise
@@ -85,9 +114,14 @@ def higher(first, second) -> str:
 
 def add_alert(conn, raw, actor) -> tuple[str, int]:
     """Store one alert. Returns ("created" | "merged" | "duplicate", alert id)."""
+    record = canonical(raw)
     alert = normalise(raw)
     # The same delivery seen twice (for example a file imported again) is ignored.
-    event_key = alert["event_id"] or digest(sorted(alert.items()))
+    # Without an event_id only a record identical in every field counts as the same.
+    if alert["event_id"]:
+        event_key = "id:" + alert["event_id"]
+    else:
+        event_key = "record:" + digest(record)
     now = to_text(utcnow())
     with transaction(conn):
         seen = conn.execute(
@@ -192,10 +226,10 @@ def parse_file(filename: str, data: bytes) -> list:
         if name.endswith(".csv"):
             return list(csv.DictReader(io.StringIO(text, newline="")))
         if name.endswith(".jsonl"):
-            return [json.loads(line) for line in text.splitlines() if line.strip()]
+            return [load_json(line) for line in text.splitlines() if line.strip()]
         if name.endswith(".json"):
-            content = json.loads(text)
+            content = load_json(text)
             return content if isinstance(content, list) else [content]
-    except (json.JSONDecodeError, csv.Error, RecursionError) as error:
+    except (ValueError, csv.Error, RecursionError) as error:
         raise AlertError(f"could not read the file: {error}")
     raise AlertError("file name must end in .json, .jsonl or .csv")

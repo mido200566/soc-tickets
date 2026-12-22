@@ -75,7 +75,9 @@ object or a list (up to 5000 items, 2 MB). The same fields work in `.json`, `.js
 ### Duplicate handling
 
 - **Same delivery twice** (same `source` and `event_id`, or an identical record if there is
-  no `event_id`): ignored, so importing a file again changes nothing.
+  no `event_id`): ignored, so importing a file again changes nothing. Without an `event_id`
+  every field is compared, including ones the queue does not use. With one, you promise it is
+  unique per event.
 - **Same problem again**: same `source`, `rule_id`, `host`, `user` and `src_ip` (and the
   same synthetic flag), while an alert is still open and the event is within 24 hours of
   it: merged, and the count goes up. Every raw event is kept.
@@ -120,7 +122,7 @@ The metrics page shows count, median and mean per severity.
 | Malicious text in alerts (XSS) | Jinja2 autoescaping, Content-Security-Policy with no scripts |
 | SQL injection | `?` placeholders for all values |
 | Password theft from the database | scrypt hashes; only hashes of session and API tokens stored |
-| Password guessing | 5 failures lock the username for 5 minutes |
+| Password guessing | 5 attempts without a success lock the username for 5 minutes; attempts are counted before the password is checked |
 | Network exposure | Binds `127.0.0.1`. Any other address is refused without TLS certificate, key and `--allowed-host`; login still applies |
 
 The audit table rejects `UPDATE` and `DELETE` through database triggers. Anyone who can
@@ -146,8 +148,9 @@ in a cloud-synced folder (OneDrive, Dropbox): sync tools can lock or corrupt it.
 
 What was checked, on Windows 11 with Python 3.13:
 
-- `python -m pytest`: 59 tests pass (ingest, duplicates, severity, workflow, audit,
-  backup, login, CSRF, Host header, escaping, size limit, command line).
+- `python -m pytest`: 73 tests pass (ingest, duplicates, severity, workflow, audit,
+  backup, login, CSRF, Host header, escaping, size limit, command line, and regression tests for
+  problems found in review).
 - `python demo.py --check` passes: the 19 synthetic sample events become 9 alerts
   (10 merged).
 - In a real browser: login and closing an alert with a decision and reason.

@@ -22,7 +22,9 @@ class WorkflowError(ValueError):
 
 
 def get_alert(conn, alert_id):
-    row = conn.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+    row = None
+    if 0 < alert_id < 2**63:  # SQLite cannot hold larger numbers
+        row = conn.execute("SELECT * FROM alerts WHERE id = ?", (alert_id,)).fetchone()
     if row is None:
         raise WorkflowError("no such alert")
     return row

@@ -21,7 +21,7 @@ def make_alert(**changes):
 
 @pytest.fixture(autouse=True)
 def reset_login_lock():
-    auth._failures.clear()
+    auth._attempts.clear()
 
 
 @pytest.fixture

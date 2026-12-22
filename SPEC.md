@@ -24,7 +24,7 @@ being small: one process, one SQLite file, readable rules. It is a learning proj
 ## Requirements
 
 1. Ingest alerts by JSON API and file import (JSON, JSON Lines, CSV).
-2. Ignore re-deliveries; merge repeats of an open alert within 24 hours.
+2. Ignore identical re-deliveries (every field) or repeated event IDs; merge repeats of an open alert within 24 hours.
 3. Assign severity by documented rules and show the reasons.
 4. Assign, comment, close with a decision and reason, reopen.
 5. Append-only audit trail for every change to an alert.
